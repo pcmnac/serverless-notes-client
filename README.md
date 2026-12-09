@@ -1,70 +1,73 @@
-# Getting Started with Create React App
+# serverless-notes-client
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+"Scratch", the React client of the [Serverless Stack](https://sst.dev) (SST) notes tutorial: users sign up and log in with Amazon Cognito, create, edit and delete notes (with an optional file attachment stored in S3) and buy storage with Stripe.
 
-## Available Scripts
+How the four repos fit together:
 
-In the project directory, you can run:
+1. [`serverless-stack-demo-ext-resources`](https://github.com/pcmnac/serverless-stack-demo-ext-resources) (or the `infrastructure/` of [`serverless-notes-api`](https://github.com/pcmnac/serverless-notes-api)) creates the Cognito pools, the uploads bucket and the DynamoDB table.
+2. [`serverless-stack-demo-ext-api`](https://github.com/pcmnac/serverless-stack-demo-ext-api) (or `serverless-notes-api`) deploys the notes and billing API.
+3. **This repo** is the browser app: it signs in with Cognito (Amplify v6 Auth), calls the API signed with the user's identity-pool credentials (`aws_iam` authorization), uploads attachments to `private/<identity id>/` in the bucket, and tokenizes cards with Stripe Elements (the secret key lives only in the backend).
 
-### `npm start`
+## Requirements
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+- Node.js 22 or newer and npm 11.
+- A deployed backend (see above) to actually sign in and save notes. `npm run check` needs none.
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+## Install
 
-### `npm test`
+```bash
+npm ci
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Configuration
 
-### `npm run build`
+Everything comes from `VITE_*` environment variables, listed in [`.env.example`](./.env.example): region, Cognito user pool / app client / identity pool ids, the uploads bucket, the API URL (with stage), the Stripe **publishable** key, and optionally a Sentry DSN. They are public values (they end up in the bundle): never put a secret in them. The app refuses to start, showing which variables are missing, when one is absent.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+```bash
+cp .env.example .env.local   # then fill in the values from your stack outputs
+npm run dev                  # Vite dev server on http://localhost:5173
+```
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+The backend allows browser calls only from the origin you configured there (`CORS_ORIGIN` in the API repo, `ALLOWED_ORIGINS` in the infrastructure repo): `http://localhost:5173` by default.
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+## Scripts
 
-### `npm run eject`
+| Script            | What it does                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `npm run dev`     | Vite dev server (a long-running process; stop it yourself).                                               |
+| `npm run build`   | Production build into `dist/`.                                                                            |
+| `npm run preview` | Serves `dist/` locally.                                                                                   |
+| `npm test`        | Vitest + Testing Library (jsdom): config, helpers, routing, login and the notes list with mocked Amplify. |
+| `npm run lint`    | ESLint (flat config, React and hooks rules).                                                              |
+| `npm run format`  | Prettier, writing changes (`format:check` only checks).                                                   |
+| `npm run check`   | Lint, format check, tests and build (what CI runs).                                                       |
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+## Project layout
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+- `src/main.jsx`, `src/App.jsx`, `src/Routes.jsx`: entry point, shell with the navbar and auth state, routes.
+- `src/containers/`: the pages (Home, Login, SignUp, NewNote, Notes, Settings, NotFound). `src/components/`: shared pieces (route guards, billing form, loader button, error boundary).
+- `src/libs/`: `api.js` (notes API through Amplify REST), `awsLib.js` (S3 attachments), `errorLib.js` (Sentry, user-facing errors), `redirect.js` (only same-app paths after login).
+- `src/config.js`, `src/amplify.js`: environment settings and Amplify wiring.
+- Key choices: Vite 8 and React 19; React Router 7; Bootstrap 5 and fonts bundled from npm (no CDN, so the CSP stays tight); Stripe through `@stripe/react-stripe-js`; `netlify.toml` ships security headers including a CSP with no `unsafe-inline` for scripts.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## Deploying
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+`netlify.toml` builds with `npm run build` and publishes `dist/`; set the `VITE_*` variables per context in the Netlify UI. Nothing in CI deploys.
 
-## Learn More
+## Supply-chain protections
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+- **No dependency install scripts.** `ignore-scripts=true` in `.npmrc`; nothing here needs one.
+- **Exact versions, no ranges.** `save-exact=true`; every dependency entry is exact and `package-lock.json` is committed. CI installs with `npm ci`.
+- **3-day quarantine.** `min-release-age=3` in `.npmrc`: npm refuses versions published less than 3 days ago.
+- **Engines enforced.** `engine-strict=true` with `"engines": {"node": ">=22.0.0"}`; `packageManager` pins npm.
+- **GitHub Actions pinned by SHA** (`uses: owner/repo@<sha> # vX.Y.Z`), `contents: read` permissions, CodeQL and dependency review on pull requests.
+- **Dependabot** (`.github/dependabot.yml`) bumps everything weekly with a 3-day cooldown.
+- `npm audit` runs in CI and fails on high or critical advisories (`audit-level=high`).
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## Security
 
-### Code Splitting
+See [SECURITY.md](./SECURITY.md).
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## License
 
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+MIT, see [LICENSE](./LICENSE).
