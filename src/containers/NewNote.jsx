@@ -1,16 +1,17 @@
-import { useRef, useState } from "react";
-import { API } from "aws-amplify";
-import { useHistory } from "react-router-dom";
-import { Form } from "react-bootstrap";
-import LoaderButton from "../components/LoaderButton";
-import { onError } from "../libs/errorLib";
-import config from "../config";
-import "./NewNote.css";
-import { s3Upload } from "../libs/awsLib";
+import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Form } from 'react-bootstrap';
+import LoaderButton from '../components/LoaderButton.jsx';
+import { onError } from '../libs/errorLib.js';
+import { MAX_ATTACHMENT_SIZE } from '../config.js';
+import { createNote } from '../libs/api.js';
+import { s3Upload } from '../libs/awsLib.js';
+import './NewNote.css';
+
 export default function NewNote() {
   const file = useRef(null);
-  const history = useHistory();
-  const [content, setContent] = useState("");
+  const navigate = useNavigate();
+  const [content, setContent] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   function validateForm() {
@@ -23,10 +24,9 @@ export default function NewNote() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (file.current && file.current.size > config.MAX_ATTACHMENT_SIZE) {
+    if (file.current && file.current.size > MAX_ATTACHMENT_SIZE) {
       alert(
-        `Please pick a file smaller than ${config.MAX_ATTACHMENT_SIZE /
-        1000000} MB.`
+        `Please pick a file smaller than ${MAX_ATTACHMENT_SIZE / 1000000} MB.`,
       );
       return;
     }
@@ -35,37 +35,30 @@ export default function NewNote() {
     try {
       const attachment = file.current ? await s3Upload(file.current) : null;
       await createNote({ content, attachment });
-      history.push("/");
+      navigate('/');
     } catch (e) {
       onError(e);
       setIsLoading(false);
     }
   }
 
-  function createNote(note) {
-    return API.post("notes", "/notes", {
-      body: note,
-    });
-  }
-
   return (
     <div className="NewNote">
       <form onSubmit={handleSubmit}>
-        <Form.Group controlId="content">
+        <Form.Group controlId="content" className="mb-3">
           <Form.Control
             value={content}
             as="textarea"
-            onChange={e => setContent(e.target.value)}
+            onChange={(e) => setContent(e.target.value)}
           />
         </Form.Group>
-        <Form.Group controlId="file">
+        <Form.Group controlId="file" className="mb-3">
           <Form.Label>Attachment</Form.Label>
           <Form.Control onChange={handleFileChange} type="file" />
         </Form.Group>
         <LoaderButton
-          block
           type="submit"
-          size="large"
+          size="lg"
           variant="primary"
           isLoading={isLoading}
           disabled={!validateForm()}

@@ -1,35 +1,30 @@
-import { useRef, useState, useEffect } from "react";
-import { Form } from "react-bootstrap";
-import LoaderButton from "../components/LoaderButton";
-import config from "../config";
-import { useParams, useHistory } from "react-router-dom";
-import { API, Storage } from "aws-amplify";
-import { onError } from "../libs/errorLib";
-import { s3Upload } from "../libs/awsLib";
-import "./Notes.css";
+import { useEffect, useRef, useState } from 'react';
+import { Form } from 'react-bootstrap';
+import { useNavigate, useParams } from 'react-router-dom';
+import LoaderButton from '../components/LoaderButton.jsx';
+import { MAX_ATTACHMENT_SIZE } from '../config.js';
+import { deleteNote, getNote, updateNote } from '../libs/api.js';
+import { s3Remove, s3Upload, s3Url } from '../libs/awsLib.js';
+import { onError } from '../libs/errorLib.js';
+import './Notes.css';
 
 export default function Notes() {
   const file = useRef(null);
   const { id } = useParams();
-  const history = useHistory();
+  const navigate = useNavigate();
   const [note, setNote] = useState(null);
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    function loadNote() {
-      return API.get("notes", `/notes/${id}`);
-    }
-
     async function onLoad() {
       try {
-        const note = await loadNote();
-        const { content, attachment } = note;
-        if (attachment) {
-          note.attachmentURL = await Storage.vault.get(attachment);
+        const note = await getNote(id);
+        if (note.attachment) {
+          note.attachmentURL = await s3Url(note.attachment);
         }
-        setContent(content);
+        setContent(note.content);
         setNote(note);
       } catch (e) {
         onError(e);
@@ -43,67 +38,50 @@ export default function Notes() {
   }
 
   function formatFilename(str) {
-    return str.replace(/^\w+-/, "");
+    return str.replace(/^\w+-/, '');
   }
 
   function handleFileChange(event) {
     file.current = event.target.files[0];
   }
 
-  function saveNote(note) {
-    return API.put("notes", `/notes/${id}`, {
-      body: note,
-    });
-  }
-
   async function handleSubmit(event) {
-    let attachment;
     event.preventDefault();
-    if (file.current && file.current.size > config.MAX_ATTACHMENT_SIZE) {
+    if (file.current && file.current.size > MAX_ATTACHMENT_SIZE) {
       alert(
-        `Please pick a file smaller than ${config.MAX_ATTACHMENT_SIZE /
-        1000000} MB.`
+        `Please pick a file smaller than ${MAX_ATTACHMENT_SIZE / 1000000} MB.`,
       );
       return;
     }
     setIsLoading(true);
 
     try {
-      if (file.current) {
-        attachment = await s3Upload(file.current);
-      }
-      await saveNote({
+      const attachment = file.current
+        ? await s3Upload(file.current)
+        : undefined;
+      await updateNote(id, {
         content,
-        attachment: attachment || note.attachment
+        attachment: attachment || note.attachment,
       });
       if (attachment && attachment !== note.attachment) {
-        await Storage.vault.remove(note.attachment);
+        await s3Remove(note.attachment);
       }
-      history.push("/");
+      navigate('/');
     } catch (e) {
       onError(e);
       setIsLoading(false);
     }
   }
 
-  function deleteNote() {
-    return API.del("notes", `/notes/${id}`);
-  }
-
   async function handleDelete(event) {
     event.preventDefault();
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this note?"
-    );
-    if (!confirmed) {
-      return;
-    }
+    if (!window.confirm('Are you sure you want to delete this note?')) return;
     setIsDeleting(true);
 
     try {
-      await deleteNote();
-      await Storage.vault.remove(note.attachment);
-      history.push("/");
+      await deleteNote(id);
+      await s3Remove(note.attachment);
+      navigate('/');
     } catch (e) {
       onError(e);
       setIsDeleting(false);
@@ -114,17 +92,17 @@ export default function Notes() {
     <div className="Notes">
       {note && (
         <form onSubmit={handleSubmit}>
-          <Form.Group controlId="content">
+          <Form.Group controlId="content" className="mb-3">
             <Form.Control
               value={content}
               as="textarea"
-              onChange={e => setContent(e.target.value)}
+              onChange={(e) => setContent(e.target.value)}
             />
           </Form.Group>
           {note.attachment && (
-            <Form.Group>
+            <Form.Group className="mb-3">
               <Form.Label>Attachment</Form.Label>
-              <Form.Text>
+              <Form.Text as="div">
                 <a
                   target="_blank"
                   rel="noopener noreferrer"
@@ -135,14 +113,13 @@ export default function Notes() {
               </Form.Text>
             </Form.Group>
           )}
-          <Form.Group controlId="file">
+          <Form.Group controlId="file" className="mb-3">
             {!note.attachment && <Form.Label>Attachment</Form.Label>}
             <Form.Control onChange={handleFileChange} type="file" />
           </Form.Group>
           <LoaderButton
-            block
             type="submit"
-            size="large"
+            size="lg"
             variant="primary"
             isLoading={isLoading}
             disabled={!validateForm()}
@@ -150,8 +127,7 @@ export default function Notes() {
             Save
           </LoaderButton>
           <LoaderButton
-            block
-            size="large"
+            size="lg"
             variant="danger"
             onClick={handleDelete}
             isLoading={isDeleting}

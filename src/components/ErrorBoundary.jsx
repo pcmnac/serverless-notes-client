@@ -1,11 +1,11 @@
-import { Component } from "react";
-import { logError } from "../libs/errorLib";
-import "./ErrorBoundary.css";
+import { Component } from 'react';
+import { logError } from '../libs/errorLib.js';
+import './ErrorBoundary.css';
 
 export default class ErrorBoundary extends Component {
   state = { hasError: false };
 
-  static getDerivedStateFromError(error) {
+  static getDerivedStateFromError() {
     return { hasError: true };
   }
 
@@ -17,9 +17,9 @@ export default class ErrorBoundary extends Component {
     return this.state.hasError ? (
       <div className="ErrorBoundary">
         <h3>Sorry there was a problem loading this page</h3>
-      </div >
+      </div>
     ) : (
-        this.props.children
-      );
+      this.props.children
+    );
   }
 }
