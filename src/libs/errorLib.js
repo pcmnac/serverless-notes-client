@@ -1,47 +1,41 @@
-import * as Sentry from "@sentry/react";
-import { Integrations } from "@sentry/tracing";
+import * as Sentry from '@sentry/react';
 
-const isLocal = process.env.NODE_ENV === "development";
+let enabled = false;
 
-export function initSentry() {
-  if (isLocal) {
-    return;
-  }
+/** Starts Sentry only in production builds that have a DSN configured (VITE_SENTRY_DSN). */
+export function initSentry({ dsn, isProduction = import.meta.env.PROD } = {}) {
+  if (!dsn || !isProduction) return;
   Sentry.init({
-    dsn: "https://245a99ec463143839b435422f503c44a@o474825.ingest.sentry.io/5511737",
-    integrations: [
-      new Integrations.BrowserTracing(),
-    ],
-
-    // We recommend adjusting this value in production, or using tracesSampler
-    // for finer control
-    tracesSampleRate: 1.0,
+    dsn,
+    integrations: [Sentry.browserTracingIntegration()],
+    // Sample a tenth of the traces: this is a demo, not a load test.
+    tracesSampleRate: 0.1,
   });
+  enabled = true;
 }
 
 export function logError(error, errorInfo = null) {
-  if (isLocal) {
-    return;
-  }
+  if (!enabled) return;
   Sentry.withScope((scope) => {
-    errorInfo && scope.setExtras(errorInfo);
+    if (errorInfo) scope.setExtras(errorInfo);
     Sentry.captureException(error);
   });
 }
 
+/** Reports the error and tells the user. Returns the message that was shown. */
 export function onError(error) {
   let errorInfo = {};
-  let message = error.toString();
+  let message = String(error);
 
-  if (!(error instanceof Error) && error.message) {
+  if (error instanceof Error) {
+    message = error.message || message;
+  } else if (error?.message) {
     errorInfo = error;
     message = error.message;
     error = new Error(message);
-    // API errors
-  } else if (error.config && error.config.url) {
-    errorInfo.url = error.config.url;
   }
 
   logError(error, errorInfo);
   alert(message);
+  return message;
 }

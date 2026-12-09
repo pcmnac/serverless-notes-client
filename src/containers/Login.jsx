@@ -1,20 +1,16 @@
-import { useState } from "react";
-import { Auth } from "aws-amplify";
-import { Form } from "react-bootstrap";
-import { useAppContext } from "../libs/contextLib";
-import { onError } from "../libs/errorLib";
-import { useFormFields } from "../libs/hooksLib";
-import LoaderButton from "../components/LoaderButton";
-import "./Login.css";
-
+import { useState } from 'react';
+import { signIn } from 'aws-amplify/auth';
+import { Form } from 'react-bootstrap';
+import { useAppContext } from '../libs/contextLib.js';
+import { onError } from '../libs/errorLib.js';
+import { useFormFields } from '../libs/hooksLib.js';
+import LoaderButton from '../components/LoaderButton.jsx';
+import './Login.css';
 
 export default function Login() {
-  const [{
-    email,
-    password,
-  }, handleFieldChange] = useFormFields({
-    email: "",
-    password: ""
+  const [{ email, password }, handleFieldChange] = useFormFields({
+    email: '',
+    password: '',
   });
   const [isLoading, setIsLoading] = useState(false);
   const { userHasAuthenticated } = useAppContext();
@@ -27,7 +23,7 @@ export default function Login() {
     event.preventDefault();
     setIsLoading(true);
     try {
-      await Auth.signIn(email, password);
+      await signIn({ username: email, password });
       userHasAuthenticated(true);
     } catch (e) {
       onError(e);
@@ -38,7 +34,7 @@ export default function Login() {
   return (
     <div className="Login">
       <form onSubmit={handleSubmit}>
-        <Form.Group controlId="email" bsSize="large">
+        <Form.Group controlId="email" className="mb-3">
           <Form.Label>Email</Form.Label>
           <Form.Control
             autoFocus
@@ -47,18 +43,17 @@ export default function Login() {
             onChange={handleFieldChange}
           />
         </Form.Group>
-        <Form.Group controlId="password" bsSize="large">
+        <Form.Group controlId="password" className="mb-3">
           <Form.Label>Password</Form.Label>
           <Form.Control
+            type="password"
             value={password}
             onChange={handleFieldChange}
-            type="password"
           />
         </Form.Group>
         <LoaderButton
-          block
           type="submit"
-          size="large"
+          size="lg"
           isLoading={isLoading}
           disabled={!validateForm()}
         >

@@ -1,26 +1,20 @@
-import React, { useState, useEffect } from "react";
-import { useHistory } from "react-router-dom";
-import { Elements, StripeProvider } from "react-stripe-elements";
-import BillingForm from "../components/BillingForm";
-import { API } from "aws-amplify";
-import { onError } from "../libs/errorLib";
-import config from "../config";
-import "./Settings.css";
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { loadStripe } from '@stripe/stripe-js';
+import { Elements } from '@stripe/react-stripe-js';
+import BillingForm from '../components/BillingForm.jsx';
+import { billUser } from '../libs/api.js';
+import { onError } from '../libs/errorLib.js';
+import { getConfig } from '../config.js';
+import './Settings.css';
+
+let stripePromise;
+const getStripe = () =>
+  (stripePromise ??= loadStripe(getConfig().stripePublishableKey));
 
 export default function Settings() {
-  const history = useHistory();
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  const [stripe, setStripe] = useState(null);
-
-  useEffect(() => {
-    setStripe(window.Stripe(config.STRIPE_KEY));
-  }, []);
-
-  function billUser(details) {
-    return API.post("notes", "/billing", {
-      body: details
-    });
-  }
 
   async function handleFormSubmit(storage, { token, error }) {
     if (error) {
@@ -29,12 +23,9 @@ export default function Settings() {
     }
     setIsLoading(true);
     try {
-      await billUser({
-        storage,
-        source: token.id
-      });
-      alert("Your card has been charged successfully!");
-      history.push("/");
+      await billUser({ storage, source: token.id });
+      alert('Your card has been charged successfully!');
+      navigate('/');
     } catch (e) {
       onError(e);
       setIsLoading(false);
@@ -43,11 +34,9 @@ export default function Settings() {
 
   return (
     <div className="Settings">
-      <StripeProvider stripe={stripe}>
-        <Elements>
-          <BillingForm isLoading={isLoading} onSubmit={handleFormSubmit} />
-        </Elements>
-      </StripeProvider>
+      <Elements stripe={getStripe()}>
+        <BillingForm isLoading={isLoading} onSubmit={handleFormSubmit} />
+      </Elements>
     </div>
   );
 }

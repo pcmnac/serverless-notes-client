@@ -1,40 +1,60 @@
-import React from "react";
-import { Route, Switch } from "react-router-dom";
-import AuthenticatedRoute from "./components/AuthenticatedRoute";
-import UnauthenticatedRoute from "./components/UnauthenticatedRoute";
-import NotFound from "./containers/NotFound";
-import Home from "./containers/Home";
-import SignUp from "./containers/SignUp";
-import Login from "./containers/Login";
-import NewNote from "./containers/NewNote";
-import Notes from "./containers/Notes";
-import Settings from "./containers/Settings";
+import { Route, Routes } from 'react-router-dom';
+import AuthenticatedRoute from './components/AuthenticatedRoute.jsx';
+import UnauthenticatedRoute from './components/UnauthenticatedRoute.jsx';
+import NotFound from './containers/NotFound.jsx';
+import Home from './containers/Home.jsx';
+import SignUp from './containers/SignUp.jsx';
+import Login from './containers/Login.jsx';
+import NewNote from './containers/NewNote.jsx';
+import Notes from './containers/Notes.jsx';
+import Settings from './containers/Settings.jsx';
 
-export default function Routes() {
+export default function AppRoutes() {
   return (
-    <Switch>
-      <Route exact path="/">
-        <Home />
-      </Route>
-      <UnauthenticatedRoute exact path="/signup">
-        <SignUp />
-      </UnauthenticatedRoute>
-      <UnauthenticatedRoute exact path="/login">
-        <Login />
-      </UnauthenticatedRoute>
-      <AuthenticatedRoute exact path="/notes/new">
-        <NewNote />
-      </AuthenticatedRoute>
-      <AuthenticatedRoute exact path="/notes/:id">
-        <Notes />
-      </AuthenticatedRoute>
-      <AuthenticatedRoute exact path="/settings">
-        <Settings />
-      </AuthenticatedRoute>
+    <Routes>
+      <Route path="/" element={<Home />} />
+      <Route
+        path="/signup"
+        element={
+          <UnauthenticatedRoute>
+            <SignUp />
+          </UnauthenticatedRoute>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <UnauthenticatedRoute>
+            <Login />
+          </UnauthenticatedRoute>
+        }
+      />
+      <Route
+        path="/notes/new"
+        element={
+          <AuthenticatedRoute>
+            <NewNote />
+          </AuthenticatedRoute>
+        }
+      />
+      <Route
+        path="/notes/:id"
+        element={
+          <AuthenticatedRoute>
+            <Notes />
+          </AuthenticatedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <AuthenticatedRoute>
+            <Settings />
+          </AuthenticatedRoute>
+        }
+      />
       {/* Finally, catch all unmatched routes */}
-      <Route>
-        <NotFound />
-      </Route>
-    </Switch>
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }

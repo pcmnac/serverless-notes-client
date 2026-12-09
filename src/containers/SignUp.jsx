@@ -1,38 +1,32 @@
-import { useState } from "react";
-import { useHistory } from "react-router-dom";
-import { Auth } from "aws-amplify";
-import { Alert, Form } from "react-bootstrap";
-import LoaderButton from "../components/LoaderButton";
-import { useAppContext } from "../libs/contextLib";
-import { useFormFields } from "../libs/hooksLib";
-import { onError } from "../libs/errorLib";
-import "./SignUp.css";
-import { LinkContainer } from "react-router-bootstrap";
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { confirmSignUp, signIn, signUp } from 'aws-amplify/auth';
+import { Alert, Form } from 'react-bootstrap';
+import LoaderButton from '../components/LoaderButton.jsx';
+import { useAppContext } from '../libs/contextLib.js';
+import { useFormFields } from '../libs/hooksLib.js';
+import { onError } from '../libs/errorLib.js';
+import './SignUp.css';
 
 export default function SignUp() {
-  const [{
-    email,
-    password,
-    confirmPassword,
-    confirmationCode,
-  }, handleFieldChange] = useFormFields({
-    email: "",
-    password: "",
-    confirmPassword: "",
-    confirmationCode: "",
+  const [
+    { email, password, confirmPassword, confirmationCode },
+    handleFieldChange,
+  ] = useFormFields({
+    email: '',
+    password: '',
+    confirmPassword: '',
+    confirmationCode: '',
   });
-  const history = useHistory();
-  const [newUser, setNewUser] = useState(null);
+  const navigate = useNavigate();
+  const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [errorMessage, setErrorMessage] = useState();
-
   const { userHasAuthenticated } = useAppContext();
   const [isLoading, setIsLoading] = useState(false);
 
   function validateForm() {
     return (
-      email.length > 0 &&
-      password.length > 0 &&
-      password === confirmPassword
+      email.length > 0 && password.length > 0 && password === confirmPassword
     );
   }
 
@@ -43,35 +37,40 @@ export default function SignUp() {
   async function handleSubmit(event) {
     event.preventDefault();
     setIsLoading(true);
-
     try {
-      const newUser = await Auth.signUp({
+      await signUp({
         username: email,
         password,
+        options: { userAttributes: { email } },
       });
-      setIsLoading(false);
-      setNewUser(newUser);
+      setNeedsConfirmation(true);
     } catch (e) {
-
-      if (e.code === 'UsernameExistsException') {
-        setNewUser({ username: email });
-        setErrorMessage(<span>Username already exists. Please enter the verification code or try to <LinkContainer to="/login"><Alert.Link>login</Alert.Link></LinkContainer></span>);
+      if (e.name === 'UsernameExistsException') {
+        setNeedsConfirmation(true);
+        setErrorMessage(
+          <span>
+            Username already exists. Please enter the verification code or try
+            to{' '}
+            <Alert.Link as={Link} to="/login">
+              login
+            </Alert.Link>
+          </span>,
+        );
       } else {
         onError(e);
       }
-      setIsLoading(false);
     }
+    setIsLoading(false);
   }
 
   async function handleConfirmationSubmit(event) {
     event.preventDefault();
     setIsLoading(true);
-
     try {
-      await Auth.confirmSignUp(email, confirmationCode);
-      await Auth.signIn(email, password);
+      await confirmSignUp({ username: email, confirmationCode });
+      await signIn({ username: email, password });
       userHasAuthenticated(true);
-      history.push("/");
+      navigate('/');
     } catch (e) {
       onError(e);
       setIsLoading(false);
@@ -81,7 +80,7 @@ export default function SignUp() {
   function renderConfirmationForm() {
     return (
       <form onSubmit={handleConfirmationSubmit}>
-        <Form.Group controlId="confirmationCode" bsSize="large">
+        <Form.Group controlId="confirmationCode" className="mb-3">
           <Form.Label>Confirmation Code</Form.Label>
           <Form.Control
             autoFocus
@@ -91,11 +90,9 @@ export default function SignUp() {
           />
           <Form.Text>Please check your email for the code.</Form.Text>
         </Form.Group>
-
         <LoaderButton
-          block
           type="submit"
-          size="large"
+          size="lg"
           isLoading={isLoading}
           disabled={!validateConfirmationForm()}
         >
@@ -108,7 +105,7 @@ export default function SignUp() {
   function renderForm() {
     return (
       <form onSubmit={handleSubmit}>
-        <Form.Group controlId="email" size="large">
+        <Form.Group controlId="email" className="mb-3">
           <Form.Label>Email</Form.Label>
           <Form.Control
             autoFocus
@@ -117,8 +114,7 @@ export default function SignUp() {
             onChange={handleFieldChange}
           />
         </Form.Group>
-
-        <Form.Group controlId="password" size="large">
+        <Form.Group controlId="password" className="mb-3">
           <Form.Label>Password</Form.Label>
           <Form.Control
             type="password"
@@ -126,8 +122,7 @@ export default function SignUp() {
             onChange={handleFieldChange}
           />
         </Form.Group>
-
-        <Form.Group controlId="confirmPassword" size="large">
+        <Form.Group controlId="confirmPassword" className="mb-3">
           <Form.Label>Confirm Password</Form.Label>
           <Form.Control
             type="password"
@@ -135,11 +130,9 @@ export default function SignUp() {
             value={confirmPassword}
           />
         </Form.Group>
-
         <LoaderButton
-          block
           type="submit"
-          size="large"
+          size="lg"
           isLoading={isLoading}
           disabled={!validateForm()}
         >
@@ -148,10 +141,11 @@ export default function SignUp() {
       </form>
     );
   }
+
   return (
     <div className="Signup">
       {errorMessage && <Alert variant="warning">{errorMessage}</Alert>}
-      {newUser === null ? renderForm() : renderConfirmationForm()}
+      {needsConfirmation ? renderConfirmationForm() : renderForm()}
     </div>
   );
 }

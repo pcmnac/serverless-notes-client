@@ -1,6 +1,9 @@
-import { useContext, createContext } from "react";
+import { createContext, useContext } from 'react';
 
-export const AppContext = createContext(null);
+export const AppContext = createContext({
+  isAuthenticated: false,
+  userHasAuthenticated: () => {},
+});
 
 export function useAppContext() {
   return useContext(AppContext);

@@ -1,19 +1,18 @@
-import { Route, Redirect, useLocation } from "react-router-dom";
-import { useAppContext } from "../libs/contextLib";
+import { Navigate, useLocation } from 'react-router-dom';
+import { useAppContext } from '../libs/contextLib.js';
 
-export default function AuthenticatedRoute({ children, ...rest }) {
+/** Shows its children to signed-in users; anyone else goes to the login page and comes back afterwards. */
+export default function AuthenticatedRoute({ children }) {
   const { pathname, search } = useLocation();
   const { isAuthenticated } = useAppContext();
 
-  return (
-    <Route {...rest}>
-      {isAuthenticated ? (
-        children
-      ) : (
-          <Redirect to={
-            `/login?redirect=${pathname}${search}`
-          } />
-        )}
-    </Route>
-  );
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        replace
+        to={`/login?redirect=${encodeURIComponent(pathname + search)}`}
+      />
+    );
+  }
+  return children;
 }

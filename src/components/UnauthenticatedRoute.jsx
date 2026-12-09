@@ -1,30 +1,14 @@
-import { Route, Redirect } from "react-router-dom";
-import { useAppContext } from "../libs/contextLib";
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { useAppContext } from '../libs/contextLib.js';
+import { safeRedirect } from '../libs/redirect.js';
 
-function querystring(name, url = window.location.href) {
-  name = name.replace(/[[]]/g, "\\$&");
-  const regex = new RegExp("[?&]" + name + "(=([^&#]*)|&|#|$)", "i");
-  const results = regex.exec(url);
-  if (!results) {
-    return null;
-  }
-  if (!results[2]) {
-    return "";
-  }
-  return decodeURIComponent(results[2].replace(/\+/g, " "));
-}
-
-export default function UnauthenticatedRoute({ children, ...rest }) {
+/** Shows its children to visitors; signed-in users are sent on (to `?redirect=` when it is a path in this app). */
+export default function UnauthenticatedRoute({ children }) {
   const { isAuthenticated } = useAppContext();
-  const redirect = querystring("redirect");
+  const [params] = useSearchParams();
 
-  return (
-    <Route {...rest}>
-      {!isAuthenticated ? (
-        children
-      ) : (
-          <Redirect to={redirect === "" || redirect === null ? "/" : redirect} />
-        )}
-    </Route>
-  );
+  if (isAuthenticated) {
+    return <Navigate replace to={safeRedirect(params.get('redirect'))} />;
+  }
+  return children;
 }

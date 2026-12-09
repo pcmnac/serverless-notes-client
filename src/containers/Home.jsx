@@ -1,11 +1,10 @@
-import { API } from "aws-amplify";
-import { useState, useEffect } from "react";
-import { ListGroup } from "react-bootstrap";
-import { LinkContainer } from "react-router-bootstrap";
-import { Link } from "react-router-dom";
-import { useAppContext } from "../libs/contextLib";
-import { onError } from "../libs/errorLib";
-import "./Home.css";
+import { useEffect, useState } from 'react';
+import { ListGroup } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { useAppContext } from '../libs/contextLib.js';
+import { onError } from '../libs/errorLib.js';
+import { listNotes } from '../libs/api.js';
+import './Home.css';
 
 export default function Home() {
   const [notes, setNotes] = useState([]);
@@ -14,12 +13,9 @@ export default function Home() {
 
   useEffect(() => {
     async function onLoad() {
-      if (!isAuthenticated) {
-        return;
-      }
+      if (!isAuthenticated) return;
       try {
-        const notes = await loadNotes();
-        setNotes(notes);
+        setNotes(await listNotes());
       } catch (e) {
         onError(e);
       }
@@ -28,28 +24,26 @@ export default function Home() {
     onLoad();
   }, [isAuthenticated]);
 
-  function loadNotes() {
-    return API.put("notes", "/notes");
-  }
-
   function renderNotesList(notes) {
-    return [{}].concat(notes).map((note, i) =>
-      i !== 0 ? (
-        <LinkContainer key={note.noteId} to={`/notes/${note.noteId}`}>
-          <ListGroup.Item action>
-            <h3>{note.content.trim().split("\n")[0]}</h3>
-            {"Created: " + new Date(note.createdAt).toLocaleString()}
+    return (
+      <>
+        <ListGroup.Item action as={Link} to="/notes/new">
+          <h4>
+            <b>{'＋'}</b> Create a new note
+          </h4>
+        </ListGroup.Item>
+        {notes.map((note) => (
+          <ListGroup.Item
+            action
+            as={Link}
+            key={note.noteId}
+            to={`/notes/${note.noteId}`}
+          >
+            <h3>{note.content.trim().split('\n')[0]}</h3>
+            {'Created: ' + new Date(note.createdAt).toLocaleString()}
           </ListGroup.Item>
-        </LinkContainer>
-      ) : (
-          <LinkContainer action key="new" to="/notes/new">
-            <ListGroup.Item>
-              <h4>
-                <b>{"\uFF0B"}</b> Create a new note
-              </h4>
-            </ListGroup.Item>
-          </LinkContainer>
-        )
+        ))}
+      </>
     );
   }
 
@@ -74,9 +68,7 @@ export default function Home() {
     return (
       <div className="notes">
         <h1>Your Notes</h1>
-        <ListGroup>
-          {!isLoading && renderNotesList(notes)}
-        </ListGroup>
+        <ListGroup>{!isLoading && renderNotesList(notes)}</ListGroup>
       </div>
     );
   }
